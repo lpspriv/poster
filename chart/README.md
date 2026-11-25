@@ -1,16 +1,17 @@
 # Poster Helm chart
 
 Deploys the Poster Go API into the Helm release namespace. Flux sets the
-release target to `posterapi`. The optional Nginx test frontend is disabled by
-default (`nginx.enabled: false`).
+release target to `posterapi`. The frontend is served by the website image;
+this chart deploys only the API.
 
 ## Public route
 
 The Ingress serves `https://api.lpspriv.com/poster`. Traefik removes the
 `/poster` prefix and forwards requests to the API Service on port `8080`.
-Traefik Basic Auth protects API and image requests using the `poster-api-auth`
-Secret in `posterapi`; its `users` key contains `htpasswd`-formatted password
-hashes.
+The API Ingress currently has no authentication middleware. The website at
+`https://lpspriv.com/poster/` also proxies requests to the API's ClusterIP
+service. Both routes are unauthenticated until the planned Keycloak access
+control is added.
 
 The chart allows CORS from `https://lpspriv.com` and
 `https://www.lpspriv.com` for browser requests from the website.
@@ -23,10 +24,9 @@ production Hetzner DNS-01 ClusterIssuer. The public DNS record for
 `api.lpspriv.com` must point to Traefik.
 
 The chart does not create the namespace, Certificate, registry pull Secret, or
-API authentication Secret. Ansible generates the `regcred` SealedSecret for
-the private registry. Create `poster-api-auth` and the API credential Secret
-before exposing the route. The API credential Secret needs `OPENAI_API_KEY`
-and `SERPAPI_API_KEY`.
+API credential Secret. Ansible generates the `regcred` SealedSecret for the
+private registry. Create the API credential Secret before exposing the route;
+it needs `OPENAI_API_KEY` and `SERPAPI_API_KEY`.
 
 Helm keeps the posts PVC if the release is uninstalled, including when Flux
 prunes the HelmRelease. The claim is then orphaned and must be managed or

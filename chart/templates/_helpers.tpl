@@ -15,10 +15,6 @@
 {{- end }}
 {{- end }}
 
-{{- define "poster.nginxFullname" -}}
-{{- printf "%s-nginx" (include "poster.fullname" .) | trunc 63 | trimSuffix "-" }}
-{{- end }}
-
 {{- define "poster.postsClaimName" -}}
 {{- printf "%s-posts" (include "poster.fullname" .) | trunc 63 | trimSuffix "-" }}
 {{- end }}

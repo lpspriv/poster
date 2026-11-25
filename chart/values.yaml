@@ -21,25 +21,11 @@ persistence:
     - ReadWriteOnce
   storageClassName: ""
 
-nginx:
-  enabled: false
-  replicaCount: 1
-  image:
-    repository: registry.lpspriv.com:5000
-    pullPolicy: IfNotPresent
-    name: "nginx-poster"
-    tag: ""
-  service:
-    type: ClusterIP
-    port: 80
-  resources: {}
-
 ingress:
   enabled: true
   host: api.lpspriv.com
   className: traefik
   tlsSecretName: api-lpspriv-com-tls
-  authSecretName: poster-api-auth
 
 secret:
   existingSecret: ""

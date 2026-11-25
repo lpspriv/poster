@@ -11,15 +11,3 @@ services:
       - "8080:8080"
     volumes:
       - ./poster/POSTS:/app/POSTS
-
-  nginx:
-    build:
-      context: ./nginx
-    image: poster-nginx
-    environment:
-      POSTER_API_URL: http://poster-api:8080
-    ports:
-      - "8081:80"
-    depends_on:
-      - poster-api
-      
