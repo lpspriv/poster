@@ -17,7 +17,8 @@ The API listens on port `8080` by default. Set `PORT` to change it.
 
 - `POST /api/v1/posts` accepts `{"topic":"..."}`. Topics must contain 1–500
   characters. The response includes the post and generated image path.
-- `GET /api/v1/posts` lists saved Markdown posts, newest first.
+- `GET /api/v1/posts` lists saved Markdown posts and their generated images,
+  newest first.
 - `GET /api/v1/posts/{filename}` returns a saved post's content.
 - `GET /POSTS/{filename}` returns a generated PNG image.
 - `GET /healthz` returns `{"status":"ok"}`.

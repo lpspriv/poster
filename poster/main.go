@@ -40,6 +40,7 @@ type savedPostSummary struct {
 	Filename  string    `json:"filename"`
 	Title     string    `json:"title"`
 	CreatedAt time.Time `json:"createdAt"`
+	ImagePath string    `json:"imagePath,omitempty"`
 }
 
 type savedPostContent struct {
@@ -173,10 +174,22 @@ func savedPostsHandler(directory string) http.HandlerFunc {
 			if !info.Mode().IsRegular() {
 				continue
 			}
+			imageFilename := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name())) + ".png"
+			imageInfo, imageErr := os.Lstat(filepath.Join(directory, imageFilename))
+			if imageErr != nil && !errors.Is(imageErr, os.ErrNotExist) {
+				log.Printf("Failed to inspect image for saved post %q: %v", entry.Name(), imageErr)
+				writeAPIError(w, http.StatusInternalServerError, "could not list saved posts")
+				return
+			}
+			imagePath := ""
+			if imageErr == nil && imageInfo.Mode().IsRegular() {
+				imagePath = "/POSTS/" + imageFilename
+			}
 			posts = append(posts, savedPostSummary{
 				Filename:  entry.Name(),
 				Title:     postTitleFromFilename(entry.Name()),
 				CreatedAt: info.ModTime(),
+				ImagePath: imagePath,
 			})
 		}
 
