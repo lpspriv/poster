@@ -39,6 +39,8 @@ uses port `8080`:
 
 - `POST /api/v1/posts` accepts JSON `{"topic":"..."}` and returns the
   generated post and image path.
+- `GET /api/v1/posts` lists saved Markdown posts, newest first.
+- `GET /api/v1/posts/{filename}` returns a saved post's content.
 - `GET /POSTS/{filename}` returns a generated image.
 - `GET /healthz` is the Kubernetes health endpoint.
 

@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 	//"unicode"
@@ -32,6 +34,17 @@ type createPostResponse struct {
 	Topic     string `json:"topic"`
 	Post      string `json:"post"`
 	ImagePath string `json:"imagePath"`
+}
+
+type savedPostSummary struct {
+	Filename  string    `json:"filename"`
+	Title     string    `json:"title"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+type savedPostContent struct {
+	Filename string `json:"filename"`
+	Content  string `json:"content"`
 }
 
 type postGenerator func(context.Context, string) (createPostResponse, error)
@@ -95,6 +108,8 @@ func loadConfiguration(envFile string) error {
 func newAPIHandler(generate postGenerator) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /POSTS/{filename}", generatedImageHandler("POSTS"))
+	mux.HandleFunc("GET /api/v1/posts", savedPostsHandler("POSTS"))
+	mux.HandleFunc("GET /api/v1/posts/{filename}", savedPostHandler("POSTS"))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -133,6 +148,87 @@ func newAPIHandler(generate postGenerator) http.Handler {
 		writeJSON(w, http.StatusCreated, result)
 	})
 	return mux
+}
+
+func savedPostsHandler(directory string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		entries, err := os.ReadDir(directory)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			log.Printf("Failed to list saved posts: %v", err)
+			writeAPIError(w, http.StatusInternalServerError, "could not list saved posts")
+			return
+		}
+
+		posts := make([]savedPostSummary, 0, len(entries))
+		for _, entry := range entries {
+			if filepath.Ext(entry.Name()) != ".md" {
+				continue
+			}
+			info, err := entry.Info()
+			if err != nil {
+				log.Printf("Failed to inspect saved post %q: %v", entry.Name(), err)
+				writeAPIError(w, http.StatusInternalServerError, "could not list saved posts")
+				return
+			}
+			if !info.Mode().IsRegular() {
+				continue
+			}
+			posts = append(posts, savedPostSummary{
+				Filename:  entry.Name(),
+				Title:     postTitleFromFilename(entry.Name()),
+				CreatedAt: info.ModTime(),
+			})
+		}
+
+		sort.Slice(posts, func(i, j int) bool {
+			if posts[i].CreatedAt.Equal(posts[j].CreatedAt) {
+				return posts[i].Filename > posts[j].Filename
+			}
+			return posts[i].CreatedAt.After(posts[j].CreatedAt)
+		})
+		writeJSON(w, http.StatusOK, posts)
+	}
+}
+
+func savedPostHandler(directory string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		filename := r.PathValue("filename")
+		if filename == "" || filepath.Base(filename) != filename || filepath.Ext(filename) != ".md" {
+			http.NotFound(w, r)
+			return
+		}
+
+		path := filepath.Join(directory, filename)
+		info, err := os.Lstat(path)
+		if errors.Is(err, os.ErrNotExist) || (err == nil && !info.Mode().IsRegular()) {
+			http.NotFound(w, r)
+			return
+		}
+		if err != nil {
+			log.Printf("Failed to inspect saved post %q: %v", filename, err)
+			writeAPIError(w, http.StatusInternalServerError, "could not read saved post")
+			return
+		}
+
+		content, err := os.ReadFile(path)
+		if err != nil {
+			log.Printf("Failed to read saved post %q: %v", filename, err)
+			writeAPIError(w, http.StatusInternalServerError, "could not read saved post")
+			return
+		}
+		writeJSON(w, http.StatusOK, savedPostContent{Filename: filename, Content: string(content)})
+	}
+}
+
+func postTitleFromFilename(filename string) string {
+	name := strings.TrimSuffix(filepath.Base(filename), filepath.Ext(filename))
+	separator := strings.LastIndex(name, "-")
+	if separator >= 0 {
+		if _, err := strconv.ParseInt(name[separator+1:], 10, 64); err == nil {
+			name = name[:separator]
+		}
+	}
+	return strings.ReplaceAll(name, "-", " ")
 }
 
 func generatedImageHandler(directory string) http.HandlerFunc {
