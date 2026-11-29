@@ -24,6 +24,9 @@ spec:
         {{- end }}
         app.kubernetes.io/component: api
     spec:
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -34,21 +37,29 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           env:
             - name: PORT
-              value: "8080"
+              value: "8443"
+            - name: TLS_CERT_FILE
+              value: /etc/poster/tls/tls.crt
+            - name: TLS_KEY_FILE
+              value: /etc/poster/tls/tls.key
           envFrom:
             - secretRef:
                 name: {{ include "poster.secretName" . }}
           ports:
-            - name: http
-              containerPort: 8080
+            - name: https
+              containerPort: 8443
               protocol: TCP
           volumeMounts:
+            - name: tls
+              mountPath: /etc/poster/tls
+              readOnly: true
             - name: posts
               mountPath: /app/POSTS
           readinessProbe:
             httpGet:
               path: /healthz
-              port: http
+              port: https
+              scheme: HTTPS
             periodSeconds: 10
             timeoutSeconds: 2
             failureThreshold: 100
@@ -56,13 +67,18 @@ spec:
           livenessProbe:
             httpGet:
               path: /healthz
-              port: http
+              port: https
+              scheme: HTTPS
             periodSeconds: 10
             timeoutSeconds: 2
             failureThreshold: 100
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
       volumes:
+        - name: tls
+          secret:
+            secretName: api-lpspriv-com-tls
+            defaultMode: 0440
         - name: posts
           persistentVolumeClaim:
             claimName: {{ include "poster.postsClaimName" . }}

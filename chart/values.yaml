@@ -21,12 +21,6 @@ persistence:
     - ReadWriteOnce
   storageClassName: ""
 
-ingress:
-  enabled: true
-  host: api.lpspriv.com
-  className: traefik
-  tlsSecretName: api-lpspriv-com-tls
-
 secret:
   existingSecret: ""
 
