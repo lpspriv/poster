@@ -9,7 +9,10 @@ fi
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(git -C "$script_dir/.." rev-parse --show-toplevel)"
 build_context="$repo_root/poster"
-image_name="registry.lpspriv.com:5000/poster-api"
+chart_values_file="$repo_root/chart/values.yaml"
+chart_file="$repo_root/chart/Chart.yaml"
+image_repository="registry.lpspriv.com:5000"
+image_name="${image_repository}/poster-api"
 commit_sha="$(git -C "$repo_root" rev-parse HEAD)"
 
 dirty_context="$(
@@ -39,6 +42,19 @@ if ! printf '%s' "$REGISTRY_PASSWORD" |
   exit 1
 fi
 
+repo_matches="$(grep -Ec "^[[:space:]]*repository:[[:space:]]*${image_repository//./\\.}[[:space:]]*$" "$chart_values_file" || true)"
+tag_matches="$(grep -Ec '^[[:space:]]*tag:[[:space:]]*"[^"]+"[[:space:]]*$' "$chart_values_file" || true)"
+chart_version_matches="$(grep -Ec '^version: [0-9]+\.[0-9]+\.[0-9]+$' "$chart_file" || true)"
+chart_version="$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' "$chart_file")"
+if [[ "$repo_matches" != "1" || "$tag_matches" != "1" || "$chart_version_matches" != "1" ]]; then
+  printf 'Expected one %s repository and quoted image tag in %s, and one semantic version in %s.\n' \
+    "$image_repository" "$chart_values_file" "$chart_file" >&2
+  exit 1
+fi
+
+IFS='.' read -r chart_major chart_minor chart_patch <<< "$chart_version"
+next_chart_version="${chart_major}.${chart_minor}.$((chart_patch + 1))"
+
 image_reference="${image_name}:${commit_sha}"
 printf 'Building and pushing %s for linux/amd64...\n' "$image_reference"
 docker buildx build \
@@ -48,4 +64,23 @@ docker buildx build \
   "$build_context"
 
 printf 'Published %s\n' "$image_reference"
-printf 'Set image.repository=registry.lpspriv.com:5000 and image.tag=%s in the Poster HelmRelease values to deploy it.\n' "$commit_sha"
+
+tmp_values_file="$(mktemp "${chart_values_file}.XXXXXX")"
+tmp_chart_file="$(mktemp "${chart_file}.XXXXXX")"
+trap 'rm -f "$tmp_values_file" "$tmp_chart_file"' EXIT
+sed -E \
+  -e "s#^([[:space:]]*repository:)[[:space:]]*[^[:space:]]+[[:space:]]*\$#\\1 ${image_repository}#" \
+  -e "s#^([[:space:]]*tag:[[:space:]]*\")[^\"]+(\"[[:space:]]*)\$#\\1${commit_sha}\\2#" \
+  "$chart_values_file" > "$tmp_values_file"
+sed -E "s/^version: ${chart_version}\$/version: ${next_chart_version}/" \
+  "$chart_file" > "$tmp_chart_file"
+chmod --reference="$chart_values_file" "$tmp_values_file" 2>/dev/null || chmod 0644 "$tmp_values_file"
+chmod --reference="$chart_file" "$tmp_chart_file" 2>/dev/null || chmod 0644 "$tmp_chart_file"
+mv "$tmp_values_file" "$chart_values_file"
+mv "$tmp_chart_file" "$chart_file"
+trap - EXIT
+
+printf 'Updated %s to use image.repository=%s and image.tag=%s\n' \
+  "$chart_values_file" "$image_repository" "$commit_sha"
+printf 'Bumped %s from %s to %s\n' "$chart_file" "$chart_version" "$next_chart_version"
+printf 'Commit and push these chart changes; Flux will deploy the image from the Poster HelmRelease.\n'
