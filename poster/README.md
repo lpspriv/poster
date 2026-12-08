@@ -20,7 +20,7 @@ The API listens on port `8080` by default. Set `PORT` to change it.
 - `GET /api/v1/posts` lists saved Markdown posts and their generated images,
   newest first.
 - `GET /api/v1/posts/{filename}` returns a saved post's content.
-- `GET /POSTS/{filename}` returns a generated PNG image.
+- `GET /post-image/{filename}` returns a generated PNG image.
 - `GET /healthz` returns `{"status":"ok"}`.
 
 The website serves the archive at `/poster/posts.html` and reads saved posts

@@ -56,7 +56,7 @@ func TestGeneratedImageEndpoint(t *testing.T) {
 	}
 
 	handler := generatedImageHandler(imageDirectory)
-	request := httptest.NewRequest(http.MethodGet, "/POSTS/post.png", nil)
+	request := httptest.NewRequest(http.MethodGet, "/post-image/post.png", nil)
 	request.SetPathValue("filename", "post.png")
 	response := httptest.NewRecorder()
 	handler(response, request)
@@ -90,7 +90,7 @@ func TestCreatePostEndpoint(t *testing.T) {
 	var generatedTopic string
 	handler := newAPIHandler(func(_ context.Context, topic string) (createPostResponse, error) {
 		generatedTopic = topic
-		return createPostResponse{Topic: topic, Post: "A generated post", ImagePath: "POSTS/post.png"}, nil
+		return createPostResponse{Topic: topic, Post: "A generated post", ImagePath: "/post-image/post.png"}, nil
 	})
 
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/posts", strings.NewReader(`{"topic":"  Kubernetes   in production  "}`))
@@ -108,7 +108,7 @@ func TestCreatePostEndpoint(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if payload.Post != "A generated post" || payload.ImagePath != "POSTS/post.png" {
+	if payload.Post != "A generated post" || payload.ImagePath != "/post-image/post.png" {
 		t.Fatalf("unexpected response: %+v", payload)
 	}
 }

@@ -8,7 +8,7 @@ release to `posterapi`; the website image serves the frontend.
 The chart creates a ClusterIP Service and no Ingress. The API serves HTTPS on
 container port `8443`, using the `api-lpspriv-com-tls` Secret. The Service
 exposes port `8080` internally and targets that HTTPS listener. The website
-proxies `/api/` and `/POSTS/` to this Service over HTTPS and verifies the
+proxies `/api/` and `/post-image/` to this Service over HTTPS and verifies the
 certificate for `api.lpspriv.com`.
 
 The API is unauthenticated in this stage. It has no dedicated public API
@@ -42,7 +42,7 @@ uses port `8080`:
 - `GET /api/v1/posts` lists saved Markdown posts and their generated images,
   newest first.
 - `GET /api/v1/posts/{filename}` returns a saved post's content.
-- `GET /POSTS/{filename}` returns a generated image.
+- `GET /post-image/{filename}` returns a generated image.
 - `GET /healthz` is the Kubernetes health endpoint.
 
 The website proxy preserves these paths. For example, the Poster page submits

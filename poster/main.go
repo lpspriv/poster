@@ -108,7 +108,7 @@ func loadConfiguration(envFile string) error {
 
 func newAPIHandler(generate postGenerator) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /POSTS/{filename}", generatedImageHandler("POSTS"))
+	mux.Handle("GET /post-image/{filename}", generatedImageHandler("POSTS"))
 	mux.HandleFunc("GET /api/v1/posts", savedPostsHandler("POSTS"))
 	mux.HandleFunc("GET /api/v1/posts/{filename}", savedPostHandler("POSTS"))
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -183,7 +183,7 @@ func savedPostsHandler(directory string) http.HandlerFunc {
 			}
 			imagePath := ""
 			if imageErr == nil && imageInfo.Mode().IsRegular() {
-				imagePath = "/POSTS/" + imageFilename
+				imagePath = "/post-image/" + imageFilename
 			}
 			posts = append(posts, savedPostSummary{
 				Filename:  entry.Name(),
@@ -293,11 +293,15 @@ func generatePost(ctx context.Context, topic string) (createPostResponse, error)
 
 	imageConfig := imageStepConfig
 	imageConfig.ImageOutputPath = filepath.Join("POSTS", filename+".png")
-	imagePath, err := poster.GenerateImage(ctx, imageConfig, post)
+	_, err = poster.GenerateImage(ctx, imageConfig, post)
 	if err != nil {
 		return createPostResponse{}, fmt.Errorf("generate image: %w", err)
 	}
-	return createPostResponse{Topic: topic, Post: post, ImagePath: imagePath}, nil
+	return createPostResponse{
+		Topic:     topic,
+		Post:      post,
+		ImagePath: "/post-image/" + filename + ".png",
+	}, nil
 }
 
 func sanitizeTopic(topic string) (string, error) {
