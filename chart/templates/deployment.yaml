@@ -42,6 +42,10 @@ spec:
               value: /etc/poster/tls/tls.crt
             - name: TLS_KEY_FILE
               value: /etc/poster/tls/tls.key
+            - name: OIDC_ISSUER
+              value: {{ .Values.oidc.issuer | quote }}
+            - name: OIDC_AUDIENCE
+              value: {{ .Values.oidc.audience | quote }}
           envFrom:
             - secretRef:
                 name: {{ include "poster.secretName" . }}

@@ -11,9 +11,16 @@ exposes port `8080` internally and targets that HTTPS listener. The website
 proxies `/api/` and `/post-image/` to this Service over HTTPS and verifies the
 certificate for `api.lpspriv.com`.
 
-The API is unauthenticated in this stage. It has no dedicated public API
-hostname, but requests remain publicly accessible through the website proxy
-until authentication is added.
+All API and generated-image routes require a Keycloak bearer access token.
+The API validates tokens against `oidc.issuer` and requires the `oidc.audience`
+value in the token's `aud` claim. `/healthz` remains unauthenticated for
+Kubernetes probes.
+
+In the `lps-api` realm, configure the `lps-fe` client to include `poster-api`
+as an audience in its access tokens (for example, with an Audience protocol
+mapper assigned as a client scope). The website's Keycloak client ID and the
+API audience serve different purposes: `lps-fe` identifies the frontend client;
+`poster-api` identifies this API as a token recipient.
 
 ## Flux-managed resources
 
@@ -46,4 +53,21 @@ uses port `8080`:
 - `GET /healthz` is the Kubernetes health endpoint.
 
 The website proxy preserves these paths. For example, the Poster page submits
-to `https://lpspriv.com/api/v1/posts`.
+to `https://lpspriv.com/api/v1/posts` with an `Authorization: Bearer` header.
+For manual requests, use a Keycloak access token whose audience includes
+`poster-api`:
+
+```sh
+export ACCESS_TOKEN='<Keycloak access token>'
+
+curl --fail-with-body \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  https://lpspriv.com/api/v1/posts
+
+curl --fail-with-body \
+  -X POST \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H 'Content-Type: application/json' \
+  -d '{"topic":"A topic to research"}' \
+  https://lpspriv.com/api/v1/posts
+```

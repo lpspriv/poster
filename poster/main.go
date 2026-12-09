@@ -63,10 +63,16 @@ func main() {
 	if certFile == "" || keyFile == "" {
 		log.Fatal("TLS_CERT_FILE and TLS_KEY_FILE are required")
 	}
+	authContext, cancelAuthContext := context.WithTimeout(context.Background(), 15*time.Second)
+	verifier, err := newOIDCTokenVerifier(authContext, os.Getenv("OIDC_ISSUER"), os.Getenv("OIDC_AUDIENCE"))
+	cancelAuthContext()
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	server := &http.Server{
 		Addr:              ":" + port,
-		Handler:           newAPIHandler(generatePost),
+		Handler:           newAPIHandler(generatePost, requireBearerToken(verifier)),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		TLSConfig: &tls.Config{
@@ -106,15 +112,15 @@ func loadConfiguration(envFile string) error {
 	return nil
 }
 
-func newAPIHandler(generate postGenerator) http.Handler {
+func newAPIHandler(generate postGenerator, authenticate func(http.Handler) http.Handler) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /post-image/{filename}", generatedImageHandler("POSTS"))
-	mux.HandleFunc("GET /api/v1/posts", savedPostsHandler("POSTS"))
-	mux.HandleFunc("GET /api/v1/posts/{filename}", savedPostHandler("POSTS"))
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+	mux.Handle("GET /post-image/{filename}", authenticate(generatedImageHandler("POSTS")))
+	mux.Handle("GET /api/v1/posts", authenticate(savedPostsHandler("POSTS")))
+	mux.Handle("GET /api/v1/posts/{filename}", authenticate(savedPostHandler("POSTS")))
+	mux.Handle("GET /healthz", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-	})
-	mux.HandleFunc("POST /api/v1/posts", func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.Handle("POST /api/v1/posts", authenticate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if err != nil || mediaType != "application/json" {
 			writeAPIError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
@@ -147,7 +153,7 @@ func newAPIHandler(generate postGenerator) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusCreated, result)
-	})
+	})))
 	return mux
 }
 

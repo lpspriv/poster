@@ -34,7 +34,7 @@ func TestHealthzEndpoint(t *testing.T) {
 	handler := newAPIHandler(func(context.Context, string) (createPostResponse, error) {
 		t.Fatal("generator must not be called for health checks")
 		return createPostResponse{}, nil
-	})
+	}, testAuthentication)
 
 	request := httptest.NewRequest(http.MethodGet, "/healthz", nil)
 	response := httptest.NewRecorder()
@@ -91,10 +91,11 @@ func TestCreatePostEndpoint(t *testing.T) {
 	handler := newAPIHandler(func(_ context.Context, topic string) (createPostResponse, error) {
 		generatedTopic = topic
 		return createPostResponse{Topic: topic, Post: "A generated post", ImagePath: "/post-image/post.png"}, nil
-	})
+	}, testAuthentication)
 
 	request := httptest.NewRequest(http.MethodPost, "/api/v1/posts", strings.NewReader(`{"topic":"  Kubernetes   in production  "}`))
 	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Authorization", "Bearer test-access-token")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 
@@ -117,7 +118,7 @@ func TestCreatePostRejectsInvalidTopicsAndRequests(t *testing.T) {
 	handler := newAPIHandler(func(context.Context, string) (createPostResponse, error) {
 		t.Fatal("generator must not be called for invalid requests")
 		return createPostResponse{}, nil
-	})
+	}, testAuthentication)
 	tests := []struct {
 		name        string
 		body        string
@@ -137,6 +138,7 @@ func TestCreatePostRejectsInvalidTopicsAndRequests(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			request := httptest.NewRequest(http.MethodPost, "/api/v1/posts", strings.NewReader(test.body))
 			request.Header.Set("Content-Type", test.contentType)
+			request.Header.Set("Authorization", "Bearer test-access-token")
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
 			if response.Code != test.wantStatus {
@@ -144,6 +146,44 @@ func TestCreatePostRejectsInvalidTopicsAndRequests(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAPIEndpointsRequireAuthentication(t *testing.T) {
+	handler := newAPIHandler(func(context.Context, string) (createPostResponse, error) {
+		t.Fatal("generator must not be called without authentication")
+		return createPostResponse{}, nil
+	}, testAuthentication)
+
+	requests := []struct {
+		method string
+		path   string
+		body   string
+	}{
+		{method: http.MethodGet, path: "/api/v1/posts"},
+		{method: http.MethodGet, path: "/api/v1/posts/post.md"},
+		{method: http.MethodPost, path: "/api/v1/posts", body: `{"topic":"hello"}`},
+		{method: http.MethodGet, path: "/post-image/post.png"},
+	}
+	for _, test := range requests {
+		t.Run(test.method+" "+test.path, func(t *testing.T) {
+			request := httptest.NewRequest(test.method, test.path, strings.NewReader(test.body))
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != http.StatusUnauthorized {
+				t.Errorf("status = %d, want %d", response.Code, http.StatusUnauthorized)
+			}
+		})
+	}
+}
+
+func testAuthentication(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test-access-token" {
+			writeUnauthorized(w)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func TestSanitizeTopic(t *testing.T) {

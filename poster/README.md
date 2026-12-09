@@ -4,14 +4,17 @@ Go HTTP API for researching a topic, writing a post, and generating an image.
 
 ## Run locally
 
-Set `OPENAI_API_KEY` and `SERPAPI_API_KEY` in the environment or a local `.env`
-file, then run:
+Set `OPENAI_API_KEY`, `SERPAPI_API_KEY`, `OIDC_ISSUER`, and `OIDC_AUDIENCE` in
+the environment or a local `.env` file, then run:
 
 ```sh
 go run .
 ```
 
 The API listens on port `8080` by default. Set `PORT` to change it.
+`OIDC_ISSUER` should be `https://auth.lpspriv.com/realms/lps-api` and
+`OIDC_AUDIENCE` should be `poster-api`. Keycloak must issue that audience in
+access tokens used to call this API.
 
 ## Endpoints
 
@@ -26,12 +29,6 @@ The API listens on port `8080` by default. Set `PORT` to change it.
 The website serves the archive at `/poster/posts.html` and reads saved posts
 through the list and content endpoints.
 
-Generate a post locally:
-
-```sh
-curl -X POST http://localhost:8080/api/v1/posts \
-  -H 'Content-Type: application/json' \
-  -d '{"topic":"When should a team use Kubernetes in production?"}'
-```
-
-The Helm chart and public route are documented in [`chart/README.md`](../chart/README.md).
+All API and image endpoints require an access token with the configured
+audience. The chart README documents the Keycloak audience mapper and curl
+examples: [`chart/README.md`](../chart/README.md).

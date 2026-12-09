@@ -7,6 +7,8 @@ services:
       - ./.env
     environment:
       PORT: "8080"
+      OIDC_ISSUER: "https://auth.lpspriv.com/realms/lps-api"
+      OIDC_AUDIENCE: "poster-api"
     ports:
       - "8080:8080"
     volumes:
