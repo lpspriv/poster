@@ -6,6 +6,11 @@ if [[ -z "${REGISTRY_PASSWORD:-}" ]]; then
   exit 1
 fi
 
+if [[ -z "${GITHUB_TOKEN:-}" ]]; then
+  printf 'GITHUB_TOKEN must be set with read access to github.com/lpspriv/go-auth.\n' >&2
+  exit 1
+fi
+
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(git -C "$script_dir/.." rev-parse --show-toplevel)"
 build_context="$repo_root/poster"
@@ -59,6 +64,7 @@ image_reference="${image_name}:${commit_sha}"
 printf 'Building and pushing %s for linux/amd64...\n' "$image_reference"
 docker buildx build \
   --platform linux/amd64 \
+  --secret id=github_token,env=GITHUB_TOKEN \
   --tag "$image_reference" \
   --push \
   "$build_context"

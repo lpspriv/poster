@@ -2,6 +2,8 @@ services:
   poster-api:
     build:
       context: ./poster
+      secrets:
+        - github_token
     image: poster-api
     env_file:
       - ./.env
@@ -9,8 +11,11 @@ services:
       PORT: "8080"
       OIDC_ISSUER: "https://auth.lpspriv.com/realms/lps-api"
       OIDC_AUDIENCE: "poster-api"
-      OIDC_AUTHORIZED_PARTY: "lps-fe"
     ports:
       - "8080:8080"
     volumes:
       - ./poster/POSTS:/app/POSTS
+
+secrets:
+  github_token:
+    environment: GITHUB_TOKEN

@@ -13,8 +13,14 @@ certificate for `api.lpspriv.com`.
 
 All API and generated-image routes require a Keycloak bearer access token.
 The API validates tokens against `oidc.issuer` and requires the `oidc.audience`
-value in the token's `aud` claim. `/healthz` remains unauthenticated for
+value in the token's `aud` claim. The `azp` claim alone is not accepted as a
+substitute for the API audience. `/healthz` remains unauthenticated for
 Kubernetes probes.
+
+The private shared Go auth module is downloaded while building the API image.
+The publish script requires `GITHUB_TOKEN` with read access to
+`github.com/lpspriv/go-auth`; it passes the token to BuildKit as a secret and
+does not bake it into the image.
 
 In the `lps-api` realm, configure the `lps-fe` client to include `poster-api`
 as an audience in its access tokens (for example, with an Audience protocol

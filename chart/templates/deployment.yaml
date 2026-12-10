@@ -46,8 +46,6 @@ spec:
               value: {{ .Values.oidc.issuer | quote }}
             - name: OIDC_AUDIENCE
               value: {{ .Values.oidc.audience | quote }}
-            - name: OIDC_AUTHORIZED_PARTY
-              value: {{ .Values.oidc.authorizedParty | quote }}
           envFrom:
             - secretRef:
                 name: {{ include "poster.secretName" . }}

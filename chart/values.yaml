@@ -18,7 +18,6 @@ service:
 oidc:
   issuer: https://auth.lpspriv.com/realms/lps-api
   audience: poster-api
-  authorizedParty: lps-fe
 
 persistence:
   size: 5Gi

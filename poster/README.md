@@ -16,6 +16,10 @@ The API listens on port `8080` by default. Set `PORT` to change it.
 `OIDC_AUDIENCE` should be `poster-api`. Keycloak must issue that audience in
 access tokens used to call this API.
 
+The API uses the shared `github.com/lpspriv/go-auth` module, pinned at
+`v0.1.0`. The private repository and tag must exist before building the API
+image outside the LPS local Go workspace.
+
 ## Endpoints
 
 - `POST /api/v1/posts` accepts `{"topic":"..."}`. Topics must contain 1–500
@@ -30,5 +34,6 @@ The website serves the archive at `/poster/posts.html` and reads saved posts
 through the list and content endpoints.
 
 All API and image endpoints require an access token with the configured
-audience. The chart README documents the Keycloak audience mapper and curl
-examples: [`chart/README.md`](../chart/README.md).
+audience in the `aud` claim. A matching frontend `azp` claim does not replace
+the API audience. The chart README documents the Keycloak audience mapper and
+curl examples: [`chart/README.md`](../chart/README.md).

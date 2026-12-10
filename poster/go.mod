@@ -3,8 +3,8 @@ module github.com/alejandropriv/poster
 go 1.27.2
 
 require (
-	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/joho/godotenv v1.5.1
+	github.com/lpspriv/go-auth v0.1.0
 	github.com/tmc/langchaingo v0.1.15
 )
 
@@ -21,6 +21,7 @@ require (
 	github.com/Masterminds/goutils v1.1.1 // indirect
 	github.com/Masterminds/semver/v3 v3.2.0 // indirect
 	github.com/Masterminds/sprig/v3 v3.2.3 // indirect
+	github.com/coreos/go-oidc/v3 v3.22.0 // indirect
 	github.com/dlclark/regexp2 v1.10.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/felixge/httpsnoop v1.0.4 // indirect

@@ -21,6 +21,7 @@ import (
 
 	poster "github.com/alejandropriv/poster/postwriter"
 	"github.com/joho/godotenv"
+	"github.com/lpspriv/go-auth/oidcauth"
 	"github.com/tmc/langchaingo/chains"
 )
 
@@ -64,7 +65,7 @@ func main() {
 		log.Fatal("TLS_CERT_FILE and TLS_KEY_FILE are required")
 	}
 	authContext, cancelAuthContext := context.WithTimeout(context.Background(), 15*time.Second)
-	verifier, err := newOIDCTokenVerifier(authContext, os.Getenv("OIDC_ISSUER"), os.Getenv("OIDC_AUDIENCE"))
+	verifier, err := oidcauth.NewVerifier(authContext, os.Getenv("OIDC_ISSUER"), os.Getenv("OIDC_AUDIENCE"))
 	cancelAuthContext()
 	if err != nil {
 		log.Fatal(err)
@@ -72,7 +73,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              ":" + port,
-		Handler:           newAPIHandler(generatePost, requireBearerToken(verifier)),
+		Handler:           newAPIHandler(generatePost, verifier.Middleware),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		TLSConfig: &tls.Config{
