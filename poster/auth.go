@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -24,7 +26,7 @@ func newOIDCTokenVerifier(ctx context.Context, issuer, audience string) (*oidc.I
 	if err != nil {
 		return nil, fmt.Errorf("discover OIDC provider: %w", err)
 	}
-	return provider.Verifier(&oidc.Config{ClientID: audience}), nil
+	return provider.Verifier(&oidc.Config{SkipClientIDCheck: true}), nil
 }
 
 func requireBearerToken(verifier *oidc.IDTokenVerifier) func(http.Handler) http.Handler {
@@ -35,7 +37,39 @@ func requireBearerToken(verifier *oidc.IDTokenVerifier) func(http.Handler) http.
 				writeUnauthorized(w)
 				return
 			}
-			if _, err := verifier.Verify(r.Context(), parts[1]); err != nil {
+			token, err := verifier.Verify(r.Context(), parts[1])
+			if err != nil {
+				writeUnauthorized(w)
+				return
+			}
+			audience := strings.TrimSpace(os.Getenv("OIDC_AUDIENCE"))
+			authorizedParty := strings.TrimSpace(os.Getenv("OIDC_AUTHORIZED_PARTY"))
+			if authorizedParty == "" {
+				authorizedParty = "lps-fe"
+			}
+			var claims struct {
+				Audience        json.RawMessage `json:"aud"`
+				AuthorizedParty string          `json:"azp"`
+			}
+			if err := token.Claims(&claims); err != nil {
+				writeUnauthorized(w)
+				return
+			}
+			validAudience := false
+			var audiences []string
+			if err := json.Unmarshal(claims.Audience, &audiences); err != nil {
+				var singleAudience string
+				if err := json.Unmarshal(claims.Audience, &singleAudience); err == nil {
+					audiences = []string{singleAudience}
+				}
+			}
+			for _, candidate := range audiences {
+				if candidate == audience {
+					validAudience = true
+					break
+				}
+			}
+			if !validAudience && claims.AuthorizedParty != authorizedParty {
 				writeUnauthorized(w)
 				return
 			}

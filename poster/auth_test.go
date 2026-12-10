@@ -20,15 +20,18 @@ import (
 
 func TestRequireBearerToken(t *testing.T) {
 	verifier, privateKey, issuer := newTestOIDCTokenVerifier(t)
-	validToken := signTestToken(t, privateKey, issuer, "poster-api", time.Now().Add(time.Minute))
-	wrongIssuerToken := signTestToken(t, privateKey, issuer+"/other", "poster-api", time.Now().Add(time.Minute))
-	expiredToken := signTestToken(t, privateKey, issuer, "poster-api", time.Now().Add(-time.Minute))
-	wrongAudienceToken := signTestToken(t, privateKey, issuer, "other-api", time.Now().Add(time.Minute))
+	t.Setenv("OIDC_AUDIENCE", "poster-api")
+	t.Setenv("OIDC_AUTHORIZED_PARTY", "lps-fe")
+	validToken := signTestToken(t, privateKey, issuer, "poster-api", "lps-fe", time.Now().Add(time.Minute))
+	authorizedPartyToken := signTestToken(t, privateKey, issuer, "account", "lps-fe", time.Now().Add(time.Minute))
+	wrongIssuerToken := signTestToken(t, privateKey, issuer+"/other", "poster-api", "lps-fe", time.Now().Add(time.Minute))
+	expiredToken := signTestToken(t, privateKey, issuer, "poster-api", "lps-fe", time.Now().Add(-time.Minute))
+	wrongAudienceToken := signTestToken(t, privateKey, issuer, "other-api", "other-client", time.Now().Add(time.Minute))
 	otherKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatalf("generate alternate test signing key: %v", err)
 	}
-	invalidSignatureToken := signTestToken(t, otherKey, issuer, "poster-api", time.Now().Add(time.Minute))
+	invalidSignatureToken := signTestToken(t, otherKey, issuer, "poster-api", "lps-fe", time.Now().Add(time.Minute))
 
 	tests := []struct {
 		name       string
@@ -43,6 +46,7 @@ func TestRequireBearerToken(t *testing.T) {
 		{name: "expired token", header: "Bearer " + expiredToken, wantStatus: http.StatusUnauthorized},
 		{name: "invalid signature", header: "Bearer " + invalidSignatureToken, wantStatus: http.StatusUnauthorized},
 		{name: "valid token", header: "Bearer " + validToken, wantStatus: http.StatusNoContent},
+		{name: "valid frontend authorized party", header: "Bearer " + authorizedPartyToken, wantStatus: http.StatusNoContent},
 	}
 
 	handler := requireBearerToken(verifier)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -113,7 +117,7 @@ func newTestOIDCTokenVerifier(t *testing.T) (*oidc.IDTokenVerifier, *rsa.Private
 	return verifier, privateKey, server.URL
 }
 
-func signTestToken(t *testing.T, privateKey *rsa.PrivateKey, issuer, audience string, expiry time.Time) string {
+func signTestToken(t *testing.T, privateKey *rsa.PrivateKey, issuer, audience, authorizedParty string, expiry time.Time) string {
 	t.Helper()
 	header, err := json.Marshal(map[string]string{"alg": "RS256", "kid": "test-key", "typ": "JWT"})
 	if err != nil {
@@ -124,6 +128,7 @@ func signTestToken(t *testing.T, privateKey *rsa.PrivateKey, issuer, audience st
 		"iss": issuer,
 		"sub": "test-user",
 		"aud": audience,
+		"azp": authorizedParty,
 		"iat": now.Unix(),
 		"nbf": now.Add(-time.Minute).Unix(),
 		"exp": expiry.Unix(),
