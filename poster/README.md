@@ -12,7 +12,7 @@ go run .
 ```
 
 The API listens on port `8080` by default. Set `PORT` to change it.
-`OIDC_ISSUER` should be `https://auth.lpspriv.com/realms/lps-api` and
+`OIDC_ISSUER` should be `https://auth.lpspriv.com/realms/lps` and
 `OIDC_AUDIENCE` should be `poster-api`. Keycloak must issue that audience in
 access tokens used to call this API.
 

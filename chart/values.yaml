@@ -16,7 +16,7 @@ service:
   port: 8080
 
 oidc:
-  issuer: https://auth.lpspriv.com/realms/lps-api
+  issuer: https://auth.lpspriv.com/realms/lps
   audience: poster-api
 
 persistence:

@@ -22,7 +22,7 @@ The publish script requires `GITHUB_TOKEN` with read access to
 `github.com/lpspriv/go-auth`; it passes the token to BuildKit as a secret and
 does not bake it into the image.
 
-In the `lps-api` realm, configure the `lps-fe` client to include `poster-api`
+In the `lps` realm, configure the `lps-fe` client to include `poster-api`
 as an audience in its access tokens (for example, with an Audience protocol
 mapper assigned as a client scope). The website's Keycloak client ID and the
 API audience serve different purposes: `lps-fe` identifies the frontend client;
