@@ -4,7 +4,7 @@ image:
   repository: registry.lpspriv.com:5000
   pullPolicy: IfNotPresent
   name: "poster-api"
-  tag: "128a945ba30291090961ff5d93db0cbc1c47ffa6"
+  tag: "badd08950b741ccdf15dad06dd4539b6bc5c1adf"
 
 imagePullSecrets: 
   - name: regcred
